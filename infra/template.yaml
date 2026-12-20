@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Hazeway - fog and air-quality travel and walk planner.
+  Lambda behind an HTTP API, DynamoDB for email watches, SNS for alert emails,
+  and an EventBridge schedule that sends the daily 7 PM IST alerts.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 60
+    MemorySize: 256
+
+Resources:
+  WatchTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: HazewayTrips
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: trip_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: trip_id
+          KeyType: HASH
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: hazeway-alerts
+
+  HazewayFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fog-verdict
+      CodeUri: ../backend/
+      Handler: lambda_function.lambda_handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref WatchTable
+          TOPIC_ARN: !Ref AlertTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WatchTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action: sns:Subscribe
+              Resource: !Ref AlertTopic
+      Events:
+        ApiRoot:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: ANY
+        ApiAny:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        DailyAlerts:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(30 13 * * ? *)   # 13:30 UTC = 7:00 PM IST
+            Description: Email watchers whose trip is tomorrow and looks unsafe
+
+Outputs:
+  ApiUrl:
+    Description: Paste this into API_URL in frontend/index.html
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FunctionName:
+    Value: !Ref HazewayFunction

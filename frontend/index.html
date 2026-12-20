@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101c2c">
+<title>Hazeway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hind:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --night:#101c2c;--dusk:#223a57;--haze:#8ea5bc;--fog:#dde6ee;--mist:#f1f4f7;--paper:#fff;
+  --lamp:#ffd27a;--lamp-ink:#3a2a00;--ink:#142030;--muted:#516173;--line:#d2dbe4;
+  --go:#1f8a4c;--caution:#9a6700;--wait:#c2570c;--avoid:#c62828;
+  --display:"Bricolage Grotesque","Hind",system-ui,sans-serif;
+  --body:"Hind",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--mist);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
+h1,h2,p{margin:0}
+button,input,select{font:inherit}
+a{color:var(--dusk)}
+:focus-visible{outline:3px solid #6ea0ff;outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+/* ---------- sky: the one bold moment ---------- */
+.sky{position:relative;overflow:hidden;min-height:520px;color:#fff;--fog:.5;
+  background:linear-gradient(180deg,#0d1828 0%,#18304c 38%,#4b6a8a 70%,#a9bccd 100%)}
+.top{position:relative;z-index:4;display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:6px}
+.team{font-weight:500;opacity:.85;font-size:.95rem}
+.lang{display:flex}
+.lang button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;padding:6px 14px;cursor:pointer;font-weight:500}
+.lang button:first-child{border-radius:10px 0 0 10px}
+.lang button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.lang button.on{background:var(--lamp);border-color:var(--lamp);color:var(--lamp-ink)}
+.heroText{position:relative;z-index:4;padding-top:26px;text-shadow:0 2px 16px rgba(8,16,28,.6)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(3.2rem,11vw,6.4rem);line-height:.92;letter-spacing:-.04em}
+.tagline{font-family:var(--display);font-weight:600;font-size:clamp(1.3rem,3.4vw,1.9rem);color:var(--lamp);margin-top:12px}
+.sub{max-width:33rem;color:#d3deea;margin-top:10px;font-size:1.05rem}
+
+.fog{position:absolute;left:0;bottom:0;width:calc(100% + var(--tile));pointer-events:none;
+  background:radial-gradient(ellipse 55% 80% at 50% 70%,rgba(214,226,237,.95),rgba(214,226,237,0) 72%) 0 100%/var(--tile) 100% repeat-x;
+  opacity:calc(var(--fog) * var(--k));transition:opacity 1.4s ease;animation:drift var(--dur) linear infinite;
+  -webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
+.f1{height:40%;--tile:900px;--dur:90s;--k:.9;z-index:0}
+.f2{height:32%;--tile:620px;--dur:60s;--k:.75;z-index:0;animation-direction:reverse}
+.f3{height:24%;--tile:1100px;--dur:45s;--k:1;z-index:2}
+@keyframes drift{to{transform:translateX(calc(var(--tile) * -1))}}
+.scene{position:absolute;left:0;right:0;bottom:0;width:100%;height:250px;z-index:1}
+.lamp{transition:opacity 1.2s ease}
+
+/* ---------- trip form ---------- */
+main{position:relative;z-index:5;padding-bottom:20px}
+.trip{margin-top:-76px;background:var(--paper);border-radius:22px;padding:22px;display:grid;gap:18px;
+  box-shadow:0 30px 60px -28px rgba(10,20,35,.6),0 2px 0 rgba(255,255,255,.6) inset}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.f{display:block}
+.lbl{display:block;font-size:.9rem;color:var(--muted);font-weight:500;margin-bottom:5px}
+input[type=text],input[type=email],input[type=date]{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;
+  background:var(--mist);color:var(--ink);font-size:1.05rem;transition:border-color .15s,background .15s}
+input[type=text]:focus,input[type=email]:focus,input[type=date]:focus{border-color:var(--dusk);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(34,58,87,.18)}
+.modes{display:inline-flex;justify-self:start;background:var(--mist);border-radius:14px;padding:4px;gap:4px}
+.mode{display:block}
+.mode input{position:absolute;opacity:0;width:1px;height:1px}
+.mode span{display:flex;align-items:center;gap:8px;padding:9px 20px;border-radius:10px;cursor:pointer;font-family:var(--display);font-weight:700;transition:background .15s,color .15s}
+.mode svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mode input:checked + span{background:var(--dusk);color:#fff}
+.mode input:focus-visible + span{outline:3px solid #6ea0ff;outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:flex-end;justify-content:space-between}
+.optsL{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:flex-end}
+.segs{display:inline-flex;background:var(--mist);border-radius:14px;padding:4px;gap:4px}
+.seg{display:block}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:500;transition:background .15s,color .15s}
+.seg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.seg input:checked + span{background:var(--night);color:#fff}
+.seg input:focus-visible + span{outline:3px solid #6ea0ff;outline-offset:2px}
+.switch{display:flex;gap:10px;align-items:center;cursor:pointer;padding-bottom:9px;max-width:22rem;line-height:1.3}
+.switch input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:#b3c0cd;position:relative;transition:background .2s;flex:none;margin:0;cursor:pointer}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked{background:var(--dusk)}
+.switch input:checked::after{transform:translateX(18px)}
+.go{background:var(--lamp);color:var(--lamp-ink);font-family:var(--display);font-weight:700;font-size:1.1rem;border:0;border-radius:14px;
+  padding:14px 28px;cursor:pointer;box-shadow:0 12px 26px -12px rgba(255,170,40,.95);transition:transform .15s,box-shadow .15s}
+.go:hover{transform:translateY(-2px);box-shadow:0 16px 28px -12px rgba(255,170,40,1)}
+.go:active{transform:translateY(0)}
+
+.status{margin-top:18px;padding:16px 18px;border-radius:14px;background:#fff;border:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.status.err{border-color:#e3a3a3;background:#fff3f3;color:#8a1c1c}
+.lampdot{width:12px;height:12px;border-radius:50%;background:var(--lamp);flex:none;animation:pulse 1.3s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,190,70,.8)}100%{box-shadow:0 0 0 14px rgba(255,190,70,0)}}
+
+/* ---------- results ---------- */
+#result{scroll-margin-top:12px;animation:appear .5s ease both}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+.verdict{margin-top:22px;border-radius:24px;padding:28px;color:#fff;display:grid;grid-template-columns:1.4fr 1fr;gap:22px;position:relative;overflow:hidden}
+.verdict::after{content:"";position:absolute;right:-12%;bottom:-55%;width:62%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.24),rgba(255,255,255,0) 66%);pointer-events:none}
+.verdict > *{position:relative;z-index:1}
+.route{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.15rem;flex-wrap:wrap}
+.route i{flex:0 1 56px;min-width:30px;height:2px;background:rgba(255,255,255,.75);position:relative}
+.route i::before,.route i::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#fff}
+.route i::before{left:-4px}.route i::after{right:-4px}
+.meta{display:flex;gap:2px 18px;flex-wrap:wrap;margin-top:8px;font-size:.98rem;opacity:.95}
+.vtext{font-family:var(--display);font-weight:800;font-size:clamp(2.1rem,6.4vw,3.5rem);line-height:1.02;letter-spacing:-.025em;margin-top:18px}
+.bestbox{align-self:end}
+.bl{font-weight:500;opacity:.95}
+.bt{font-family:var(--display);font-weight:800;font-size:clamp(3.4rem,10vw,5.8rem);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:2px 0 10px}
+.pill{display:inline-block;background:rgba(255,255,255,.22);padding:4px 14px;border-radius:99px;font-weight:600}
+.until{margin-left:8px;font-weight:500}
+.note{background:#fff6dc;border:1px solid #ecd48a;border-radius:12px;padding:12px 14px;margin-top:14px;color:#5b4300;font-size:.96rem}
+
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:16px;position:relative}
+h2{font-family:var(--display);font-weight:700;font-size:1.2rem;letter-spacing:-.01em}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:.92rem;color:var(--muted)}
+.lg{display:flex;align-items:center;gap:6px}
+.lg i{width:12px;height:12px;border-radius:4px;display:block}
+.lg b{font-size:1rem;color:var(--night);line-height:1}
+.ribbon{position:relative;display:flex;gap:3px;overflow-x:auto;padding:30px 4px 14px;scrollbar-width:thin}
+.chip{flex:1 0 48px;position:relative;height:60px;border:0;border-radius:8px;color:#fff;font-weight:600;font-size:.82rem;cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:transform .15s,box-shadow .15s}
+.chip:first-child{border-radius:16px 8px 8px 16px}
+.chip:last-child{border-radius:8px 16px 16px 8px}
+.chip:hover{transform:translateY(-2px)}
+.chip[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 12px 18px -8px rgba(16,28,44,.65),inset 0 0 0 3px #fff;outline:3px solid var(--night)}
+.chip[data-best]::before{content:"\2605";position:absolute;top:-25px;left:50%;transform:translateX(-50%);color:var(--night);font-size:1.1rem}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.gcard{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px;border-top-width:7px}
+.gcard.fogc{border-radius:20px 20px 20px 4px}
+.gcard.airc{border-radius:20px 20px 4px 20px}
+.gv{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1;margin-top:8px;letter-spacing:-.02em}
+.num{font-family:var(--display);font-weight:800;font-size:clamp(2.6rem,7vw,3.4rem);line-height:1;letter-spacing:-.03em;margin-top:14px;font-variant-numeric:tabular-nums}
+.cap{color:var(--muted);font-size:.95rem;margin-top:4px}
+.bar{height:12px;border-radius:99px;background:var(--fog);overflow:hidden;margin-top:16px}
+.bar i{display:block;height:100%;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-top:5px}
+.scale{position:relative;margin-top:22px}
+.zones{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px}
+.zones i{display:block;height:100%}
+.mk{position:absolute;top:-9px;width:0;height:0;margin-left:-8px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:11px solid var(--night);
+  transition:left 1s cubic-bezier(.2,.8,.2,1)}
+.tipsbox{margin-top:16px;background:var(--paper);border:1px solid var(--line);border-left-width:7px;border-radius:6px 20px 20px 6px;padding:18px 22px}
+.tipsbox ul{margin:10px 0 0;padding-left:20px}
+.tipsbox li{margin:6px 0;max-width:62ch}
+.tipsbox li::marker{color:var(--dusk)}
+#map{height:340px;border-radius:14px;margin-top:12px;position:relative;z-index:0;isolation:isolate;filter:saturate(.75)}
+
+.actions{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-top:16px}
+.actions.solo{grid-template-columns:1fr}
+.sharebox{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.sharebox p{color:var(--muted)}
+.wa{width:100%;display:flex;justify-content:center;align-items:center;gap:10px;background:#1fa855;color:#fff;border:0;border-radius:14px;padding:14px 18px;
+  font-weight:600;font-size:1.05rem;cursor:pointer;transition:filter .15s}
+.wa:hover{filter:brightness(1.08)}
+.wa svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.watch{background:var(--night);color:#fff;border-radius:20px;padding:22px}
+.watch .mutedt{color:#bfcddb;margin-top:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row input{flex:1;min-width:200px;background:#1c2d44;border-color:#34506f;color:#fff}
+.row input::placeholder{color:#8fa4ba}
+.row input:focus{background:#223652;border-color:var(--lamp);box-shadow:0 0 0 3px rgba(255,210,122,.25)}
+.watch .go{padding:12px 22px;font-size:1rem}
+#watchMsg{margin-top:10px;color:#cfe0f0;font-size:.95rem;min-height:1.2em}
+
+.fine{color:var(--muted);font-size:.85rem;margin-top:22px;max-width:70ch}
+footer{margin-top:14px;padding-bottom:30px;color:var(--muted);font-size:.85rem;display:flex;flex-wrap:wrap;gap:4px 22px}
+
+@media (max-width:760px){
+  .sky{min-height:560px}
+  .verdict{grid-template-columns:1fr;padding:22px}
+  .actions{grid-template-columns:1fr}
+  .trip{padding:18px;margin-top:-90px}
+  .go{width:100%}
+  .opts{align-items:stretch}
+  .optsL{width:100%}
+  .optsL > div:first-child{width:100%}
+  .modes{width:100%}
+  .mode{flex:1}
+  .mode span{justify-content:center}
+  .segs{width:100%}
+  .seg{flex:1}
+  .seg span{flex-direction:column;justify-content:center;gap:3px;padding:9px 4px;font-size:.9rem;white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){
+  .fog,.lampdot,#result{animation:none}
+  *{transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<header class="sky" id="sky">
+  <div class="fog f1"></div>
+  <div class="fog f2"></div>
+  <svg class="scene" id="scene" viewBox="0 0 1000 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="glow">
+        <stop offset="0" stop-color="#fff1c9" stop-opacity="1"/>
+        <stop offset=".3" stop-color="#ffd27a" stop-opacity=".6"/>
+        <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <g id="road"></g>
+    <g id="lamps"></g>
+  </svg>
+  <div class="fog f3"></div>
+
+  <div class="wrap top">
+    <span class="team">Northstar Dev</span>
+    <div class="lang"><button id="en" class="on" type="button">EN</button><button id="hi" type="button">हिं</button></div>
+  </div>
+  <div class="wrap heroText">
+    <h1>Hazeway</h1>
+    <p class="tagline" data-i18n="tagline"></p>
+    <p class="sub" data-i18n="sub"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <form id="form" class="trip">
+    <div class="modes" role="radiogroup">
+      <label class="mode"><input type="radio" name="mode" value="trip" checked><span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 16c0-6 12-2 12-8"/></svg>
+        <b data-i18n="modeTrip" style="font-weight:inherit"></b></span></label>
+      <label class="mode"><input type="radio" name="mode" value="walk"><span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4.5" r="1.8"/><path d="M13 8l-1.5 6M13 8.5l3.5 2.5M13 8.5l-3.5 2M11.5 14l3.5 3 .5 4M11.5 14l-2.5 3.5-2 3"/></svg>
+        <b data-i18n="modeWalk" style="font-weight:inherit"></b></span></label>
+    </div>
+    <div class="fields">
+      <label class="f"><span class="lbl" id="fromLbl" data-i18n="from"></span><input type="text" id="from" data-ph="fromPh" value="Meerut" maxlength="60" autocomplete="off" required></label>
+      <label class="f" id="toField"><span class="lbl" data-i18n="to"></span><input type="text" id="to" data-ph="toPh" value="Delhi" maxlength="60" autocomplete="off" required></label>
+      <label class="f"><span class="lbl" data-i18n="date"></span><input type="date" id="date" required></label>
+    </div>
+    <div class="opts">
+      <div class="optsL">
+        <div id="vehBox">
+          <span class="lbl" data-i18n="vehicle"></span>
+          <div class="segs" role="radiogroup">
+            <label class="seg"><input type="radio" name="veh" value="car" checked><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14l1.6-4.5A2 2 0 0 1 8.5 8h7a2 2 0 0 1 1.9 1.5L19 14"/><rect x="3.5" y="14" width="17" height="4" rx="1.5"/><circle cx="7.5" cy="18.5" r="1.4"/><circle cx="16.5" cy="18.5" r="1.4"/></svg>
+              <b data-i18n="car" style="font-weight:inherit"></b></span></label>
+            <label class="seg"><input type="radio" name="veh" value="bike"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3"/><circle cx="18" cy="16" r="3"/><path d="M6 16l3-6h4l3 6M12.5 10l1.5-3h2.5M9 10H7"/></svg>
+              <b data-i18n="bike" style="font-weight:inherit"></b></span></label>
+            <label class="seg"><input type="radio" name="veh" value="truck"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="11" height="9" rx="1"/><path d="M13.5 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+              <b data-i18n="truck" style="font-weight:inherit"></b></span></label>
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="sens"><span data-i18n="sensitive"></span></label>
+      </div>
+      <button class="go" id="checkBtn" type="submit" data-i18n="check"></button>
+    </div>
+  </form>
+
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+  <section id="result" hidden>
+    <div id="hero" class="verdict"></div>
+    <div id="reliab" class="note" hidden></div>
+
+    <div class="panel">
+      <h2 id="pickH" data-i18n="pick"></h2>
+      <div class="legend">
+        <span class="lg"><i style="background:var(--go)"></i><span data-i18n="Go"></span></span>
+        <span class="lg"><i style="background:var(--caution)"></i><span data-i18n="Caution"></span></span>
+        <span class="lg"><i style="background:var(--wait)"></i><span data-i18n="Wait"></span></span>
+        <span class="lg"><i style="background:var(--avoid)"></i><span id="lgAvoid" data-i18n="Avoid"></span></span>
+        <span class="lg"><b>&#9733;</b><span data-i18n="bestShort"></span></span>
+      </div>
+      <div id="chips" class="ribbon"></div>
+    </div>
+
+    <div class="two" id="cards"></div>
+
+    <div class="tipsbox" id="tipsbox">
+      <h2 data-i18n="tips"></h2>
+      <div id="tips"></div>
+    </div>
+
+    <div class="panel">
+      <h2 id="mapH" data-i18n="mapTitle"></h2>
+      <div id="map"></div>
+    </div>
+
+    <div class="actions" id="actions">
+      <div class="sharebox">
+        <p data-i18n="shareHint"></p>
+        <button id="share" class="wa" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4.2A8 8 0 1 1 8.2 18.7L4 20z"/></svg>
+          <span data-i18n="share"></span>
+        </button>
+      </div>
+      <form id="watch" class="watch">
+        <h2 data-i18n="watchTitle"></h2>
+        <p class="mutedt" data-i18n="watchDesc"></p>
+        <div class="row">
+          <input type="email" id="email" data-ph="emailPh" maxlength="120" required>
+          <button class="go" type="submit" data-i18n="watchBtn"></button>
+        </div>
+        <p id="watchMsg"></p>
+      </form>
+    </div>
+  </section>
+
+  <p class="fine" id="fine" data-i18n="assume"></p>
+  <footer>
+    <span>Built by Northstar Dev for WeMakeDevs Winter Hacks</span>
+    <span>Weather and air data by <a href="https://open-meteo.com/">Open-Meteo.com</a></span>
+    <span>Map &copy; OpenStreetMap contributors</span>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// 1) Paste your API Gateway URL here (no trailing "?"), for example:
+//    https://abc123.execute-api.ap-south-1.amazonaws.com/default/fog-verdict
+const API_URL = "http://localhost:8000";   // local run; use your API Gateway URL after deploying
+const LOCAL = API_URL.includes("localhost") || API_URL.includes("127.0.0.1");   // email watch needs DynamoDB + SNS
+
+const COLORS = {Go:"#1f8a4c", Caution:"#9a6700", Wait:"#c2570c", Avoid:"#c62828"};
+const RANK = {Go:0, Caution:1, Wait:2, Avoid:3};
+const worse = (a, b) => RANK[a] >= RANK[b] ? a : b;
+// Air limits (US AQI), keep in sync with AIR_LIMITS in lambda_function.py
+const AIR_LIMITS = {normal: [100, 150, 200], sensitive: [50, 100, 150]};
+const AQI_MAX = 300;
+const VIS_MAX = 2000;
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const T = {
+  en: {
+    tagline:"Know before you go.",
+    sub:"Fog and smog along your whole route, checked for the hour you'd actually be there.",
+    from:"From", to:"To", fromPh:"e.g. Meerut", toPh:"e.g. Delhi",
+    vehicle:"Vehicle", car:"Car", bike:"Two-wheeler", truck:"Truck", date:"Travel date",
+    sensitive:"Sensitive person mode (children, elderly, asthma)", check:"Check my trip",
+    loading:"Checking fog and air along your route…",
+    best:"Best time to leave", bestShort:"Best time", pick:"Pick a departure time",
+    fogCard:"Fog (visibility)", airCard:"Air quality (smog)",
+    worstVis:"Worst visibility on your route", worstAqi:"Worst AQI on your route (US scale)",
+    seeFar:"far", airNA:"Air data is unavailable right now",
+    airFar:"Air-quality forecasts only reach about 6 days ahead, so this result uses fog only.",
+    early:"This date is several days away. Fog and haze forecasts get less reliable the further ahead you look, so treat this as an early outlook and check again 1–2 days before you leave.",
+    mapTitle:"Route colour = risk (approximate straight line)", tips:"What to do",
+    shareHint:"Send the best time to friends or family.",
+    share:"Share on WhatsApp", watchTitle:"Watch this trip",
+    watchDesc:"Get one email at 7 PM the evening before your travel date if it looks risky.",
+    emailPh:"your email", watchBtn:"Watch",
+    watchOk:"Done! Open the confirmation email from AWS and click “Confirm subscription”.",
+    err:"Something went wrong. Please try again.",
+    noDep:"No departure hours left today. Pick a later date.",
+    assume:"Assumes about 60 km/h (car), 40 (two-wheeler) and 45 (truck), and a road about 25% longer than the straight line. Forecast-based advisory, not an official warning. Check IMD and CPCB/SAFAR before travelling.",
+    km:"km", m:"m", hrs:"h", sensShort:"Sensitive mode",
+    modeTrip:"Trip", modeWalk:"Walk", where:"Where", wherePh:"e.g. Meerut", checkWalk:"Check my walk",
+    loadingWalk:"Checking fog and air in your area…",
+    walkBest:"Best time to walk", pickWalk:"Pick a time to walk", onFoot:"On foot",
+    goodWalk:"Good day for a walk", careWalk:"Walk with care", skipWalk:"Better to skip the walk",
+    untilFmt:x=>`until ${x}`,
+    visHere:"Visibility at this time", aqiHere:"AQI at this time (US scale)",
+    mapWalk:"Where you'll walk", avoidWalk:"Avoid",
+    assumeWalk:"Each walk is judged for about an hour from the start time, using the worse of the start and end hour. Fog limits follow the IMD fog categories and air limits use the US AQI. Forecast-based advisory, not an official warning or medical advice. Check IMD and CPCB/SAFAR before going out.",
+    shareMsgWalk:x=>`Hazeway: walk in ${x.o} (${x.day}): ${x.dv}. Best time: ${x.bt} to ${x.until}. Visibility ${x.vis} m, AQI ${x.aqi}.`,
+    Go:"Go", Caution:"Caution", Wait:"Wait", Avoid:"Avoid",
+    safe:"Safe to travel", care:"Travel with care", no:"Not recommended",
+    shareMsg:x=>`Hazeway: ${x.o} to ${x.d} (${x.veh}, ${x.day}): ${x.dv}. Best time to leave: ${x.bt}. Worst on route: visibility ${x.vis} m, AQI ${x.aqi}.`
+  },
+  hi: {
+    tagline:"निकलने से पहले जानिए।",
+    sub:"आपके पूरे रास्ते पर कोहरा और स्मॉग, उसी घंटे के हिसाब से जब आप वहाँ पहुँचेंगे।",
+    from:"कहाँ से", to:"कहाँ तक",
+    fromPh:"अंग्रेज़ी में लिखें, जैसे Meerut", toPh:"अंग्रेज़ी में लिखें, जैसे Delhi",
+    vehicle:"वाहन", car:"कार", bike:"दोपहिया", truck:"ट्रक", date:"यात्रा की तारीख",
+    sensitive:"संवेदनशील व्यक्ति मोड (बच्चे, बुज़ुर्ग, अस्थमा)", check:"मेरी यात्रा जाँचें",
+    loading:"आपके रास्ते पर कोहरा और हवा की जाँच हो रही है…",
+    best:"निकलने का सबसे अच्छा समय", bestShort:"सबसे अच्छा समय", pick:"निकलने का समय चुनें",
+    fogCard:"कोहरा (दृश्यता)", airCard:"हवा की गुणवत्ता (स्मॉग)",
+    worstVis:"रास्ते में सबसे कम दृश्यता", worstAqi:"रास्ते में सबसे ज़्यादा AQI (US पैमाना)",
+    airNA:"हवा का डेटा अभी उपलब्ध नहीं है",
+    airFar:"हवा की गुणवत्ता का पूर्वानुमान लगभग 6 दिन आगे तक ही उपलब्ध है, इसलिए यह नतीजा सिर्फ़ कोहरे पर आधारित है।",
+    early:"यह तारीख कुछ दिन दूर है। जितना आगे देखें, कोहरे और धुंध का पूर्वानुमान उतना कम भरोसेमंद होता है। इसे शुरुआती अनुमान मानें और निकलने से 1–2 दिन पहले फिर जाँचें।",
+    mapTitle:"रास्ते का रंग = जोखिम (अनुमानित सीधी रेखा)", tips:"क्या करें",
+    shareHint:"निकलने का सबसे अच्छा समय दोस्तों या परिवार को भेजें।",
+    share:"WhatsApp पर भेजें", watchTitle:"इस यात्रा पर नज़र रखें",
+    watchDesc:"अगर आपकी यात्रा की तारीख जोखिम भरी लगे तो उससे पहली शाम 7 बजे आपको एक ईमेल मिलेगा।",
+    emailPh:"आपका ईमेल", watchBtn:"नज़र रखें",
+    watchOk:"हो गया! AWS का पुष्टि वाला ईमेल खोलें और “Confirm subscription” पर क्लिक करें।",
+    err:"कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।",
+    noDep:"आज के लिए निकलने के घंटे बचे नहीं हैं। कोई और तारीख चुनकर देखें।",
+    assume:"मान्यता: कार लगभग 60 किमी/घंटा, दोपहिया 40 और ट्रक 45, और सड़क सीधी रेखा से लगभग 25% लंबी। यह पूर्वानुमान पर आधारित सलाह है, आधिकारिक चेतावनी नहीं। यात्रा से पहले IMD और CPCB/SAFAR देखें।",
+    km:"किमी", m:"मी", hrs:"घंटे", sensShort:"संवेदनशील मोड",
+    modeTrip:"यात्रा", modeWalk:"सैर", where:"कहाँ", wherePh:"अंग्रेज़ी में लिखें, जैसे Meerut", checkWalk:"मेरी सैर जाँचें",
+    loadingWalk:"आपके इलाके में कोहरा और हवा की जाँच हो रही है…",
+    walkBest:"सैर का सबसे अच्छा समय", pickWalk:"सैर का समय चुनें", onFoot:"पैदल",
+    goodWalk:"सैर के लिए अच्छा दिन", careWalk:"सावधानी से सैर करें", skipWalk:"आज सैर टालना बेहतर",
+    untilFmt:x=>`${x} तक`,
+    visHere:"इस समय दृश्यता", aqiHere:"इस समय AQI (US पैमाना)",
+    mapWalk:"आप कहाँ सैर करेंगे", avoidWalk:"सैर न करें",
+    assumeWalk:"हर सैर को शुरू के समय से लगभग एक घंटे के लिए जाँचा जाता है, शुरू और अंत के घंटे में से जो खराब हो उसके हिसाब से। कोहरे की सीमाएं IMD की श्रेणियों पर और हवा की सीमाएं US AQI पर आधारित हैं। यह पूर्वानुमान पर आधारित सलाह है, आधिकारिक चेतावनी या चिकित्सा सलाह नहीं। बाहर निकलने से पहले IMD और CPCB/SAFAR देखें।",
+    shareMsgWalk:x=>`Hazeway: ${x.o} में सैर (${x.day}): ${x.dv}। सबसे अच्छा समय: ${x.bt} से ${x.until} तक। दृश्यता ${x.vis} मीटर, AQI ${x.aqi}।`,
+    Go:"चल सकते हैं", Caution:"सावधानी रखें", Wait:"रुकें", Avoid:"यात्रा न करें",
+    safe:"यात्रा सुरक्षित है", care:"सावधानी से यात्रा करें", no:"यात्रा की सलाह नहीं",
+    shareMsg:x=>`Hazeway: ${x.o} से ${x.d} (${x.veh}, ${x.day}): ${x.dv}। निकलने का सबसे अच्छा समय: ${x.bt}। रास्ते में सबसे खराब: दृश्यता ${x.vis} मीटर, AQI ${x.aqi}।`
+  }
+};
+
+const TIPS = {
+  fog: {
+    Go: {en:["Visibility is good. Drive normally and keep your headlights on."],
+         hi:["दृश्यता अच्छी है। सामान्य रूप से चलें और हेडलाइट जलाए रखें।"]},
+    Caution: {en:["Use low-beam headlights and fog lamps. Avoid high beam.","Slow down and keep a bigger gap from the vehicle ahead.","Avoid overtaking, especially on undivided roads."],
+              hi:["लो-बीम हेडलाइट और फॉग लैंप का उपयोग करें, हाई-बीम न जलाएं।","गति कम रखें और आगे वाले वाहन से दूरी बढ़ाएं।","ओवरटेक करने से बचें, खासकर बिना डिवाइडर वाली सड़कों पर।"]},
+    Wait: {en:["Delay the trip if you can. Fog is often thickest at night and early morning.","If you must go, drive slowly with low beams and fog lamps.","Never stop in the middle of the road. Pull well off the carriageway."],
+           hi:["हो सके तो यात्रा टाल दें। कोहरा अक्सर रात और सुबह-सुबह सबसे घना होता है।","जाना ही पड़े तो धीमी गति से, लो-बीम और फॉग लैंप के साथ चलें।","सड़क के बीच में कभी न रुकें; गाड़ी सड़क से काफ़ी नीचे उतारकर खड़ी करें।"]},
+    Avoid: {en:["Do not travel unless it is an emergency.","Visibility is too low to stop safely at normal speeds.","If you are already on the road, get off the carriageway and wait for it to clear."],
+            hi:["आपात स्थिति के अलावा यात्रा न करें।","दृश्यता इतनी कम है कि सामान्य गति पर सुरक्षित रूप से रुकना संभव नहीं।","अगर आप सड़क पर हैं, तो गाड़ी सड़क से हटाकर कोहरा छंटने का इंतज़ार करें।"]}
+  },
+  air: {
+    Go: {en:["Air quality is acceptable for most people."],
+         hi:["अधिकतर लोगों के लिए हवा की गुणवत्ता ठीक है।"]},
+    Caution: {en:["Children, older people and people with asthma or heart conditions should limit long time outdoors.","Consider an N95 mask if you will be outside for long."],
+              hi:["बच्चे, बुज़ुर्ग और अस्थमा या हृदय रोग वाले लोग बाहर ज़्यादा समय न बिताएं।","अगर देर तक बाहर रहना है तो N95 मास्क लगाने पर विचार करें।"]},
+    Wait: {en:["Everyone should reduce heavy outdoor activity such as jogging or cycling.","Wear an N95 mask if you have to go out.","Keep windows closed and use an air purifier if you have one."],
+           hi:["सभी लोग बाहर की भारी गतिविधि (जैसे दौड़ना, साइकिल चलाना) कम करें।","बाहर जाना ज़रूरी हो तो N95 मास्क पहनें।","खिड़कियां बंद रखें और एयर प्यूरीफायर हो तो चलाएं।"]},
+    Avoid: {en:["Avoid going out unless it is necessary.","If you must go out, wear an N95 mask.","Sensitive people should stay indoors."],
+            hi:["ज़रूरी न हो तो बाहर न निकलें।","निकलना ही पड़े तो N95 मास्क पहनें।","संवेदनशील लोग घर के अंदर रहें।"]}
+  }
+};
+
+// Tips for people on foot (general guidance, not medical advice)
+const TIPS_WALK = {
+  fog: {
+    Go: {en:["Visibility is good. Enjoy your walk."],
+         hi:["दृश्यता अच्छी है। सैर का आनंद लें।"]},
+    Caution: {en:["Wear bright or reflective clothes so drivers can see you.","Stay on footpaths or in parks, away from busy roads.","If it is still dark, carry a torch or use your phone light."],
+              hi:["चमकीले या रिफ्लेक्टिव कपड़े पहनें ताकि ड्राइवर आपको देख सकें।","फुटपाथ या पार्क में रहें, व्यस्त सड़कों से दूर।","अगर अभी अँधेरा है तो टॉर्च रखें या फ़ोन की लाइट जलाएं।"]},
+    Wait: {en:["Choose a park or a quiet lane instead of a main road.","Wear reflective clothes and walk facing oncoming traffic.","Fog often lifts by late morning, so a later walk may be clearer."],
+           hi:["मुख्य सड़क की जगह पार्क या शांत गली चुनें।","रिफ्लेक्टिव कपड़े पहनें और आने वाले ट्रैफिक के सामने मुँह करके चलें।","कोहरा अक्सर देर सुबह तक छँट जाता है, इसलिए बाद में सैर करना बेहतर हो सकता है।"]},
+    Avoid: {en:["Visibility is very low. Drivers may not see you until the last moment.","Skip walking near roads today. Walk indoors or in a closed space instead.","If you are already out, move away from the road and wait for the fog to clear."],
+            hi:["दृश्यता बहुत कम है। ड्राइवर आपको आखिरी पल तक नहीं देख पाएंगे।","आज सड़क के पास सैर न करें। घर के अंदर या किसी बंद जगह में चलें।","अगर आप बाहर हैं, तो सड़क से हटकर कोहरा छँटने का इंतज़ार करें।"]}
+  },
+  air: {
+    Go: {en:["Air quality is fine for a normal walk."],
+         hi:["सामान्य सैर के लिए हवा की गुणवत्ता ठीक है।"]},
+    Caution: {en:["A gentle pace is better than a brisk one.","Children, older people and people with asthma or heart or lung conditions should keep the walk short.","Consider an N95 mask if you notice throat or eye irritation."],
+              hi:["तेज़ चलने के बजाय आराम से चलें।","बच्चे, बुज़ुर्ग और अस्थमा या हृदय या फेफड़ों की बीमारी वाले लोग सैर छोटी रखें।","अगर गले या आँखों में जलन लगे तो N95 मास्क लगाने पर विचार करें।"]},
+    Wait: {en:["Keep the walk short and slow, or skip it.","Everyone should avoid brisk or long walks outdoors.","Wear an N95 mask if you do go out."],
+           hi:["सैर छोटी और धीमी रखें, या टाल दें।","सभी लोग बाहर तेज़ या लंबी सैर से बचें।","बाहर जाएं तो N95 मास्क पहनें।"]},
+    Avoid: {en:["Skip the outdoor walk. Walk indoors instead, at home or in a covered space.","If you must go out, wear an N95 mask and keep it short.","Sensitive people should stay indoors."],
+            hi:["बाहर की सैर टाल दें। घर या किसी ढकी जगह में अंदर ही चलें।","बाहर जाना ही पड़े तो N95 मास्क पहनें और छोटा रखें।","संवेदनशील लोग घर के अंदर रहें।"]}
+  }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let lang = "en", data = null, sel = 0, lastQuery = null, map = null, layer = null;
+const t = k => T[lang][k];
+const vehicle = () => document.querySelector('input[name="veh"]:checked').value;
+
+// ---------- dates (Indian time) ----------
+const MAX_DAYS = 7;   // keep in sync with MAX_DAYS in lambda_function.py
+const istToday = () => new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Kolkata"});   // YYYY-MM-DD
+function addDays(s, n) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+function fmtDate(s) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN",
+    {weekday: "short", day: "numeric", month: "short"});
+}
+$("date").min = istToday();
+$("date").max = addDays(istToday(), MAX_DAYS);
+$("date").value = addDays(istToday(), 1);
+
+// ---------- the sky: lamp posts that disappear as visibility drops ----------
+const LAMP_D = [];   // distance in metres of each lamp post
+(function buildScene() {
+  let road = `<polygon points="492,112 508,112 840,250 160,250" fill="rgba(8,16,28,.55)"/>`;
+  for (let j = 0; j < 7; j++) {
+    const s1 = 1 / (1 + j * 0.9), s2 = 1 / (1 + j * 0.9 + 0.45);
+    const y1 = 112 + 138 * s1, y2 = 112 + 138 * s2, w1 = 7 * s1 + 0.4, w2 = 7 * s2 + 0.4;
+    road += `<polygon points="${500 - w1},${y1} ${500 + w1},${y1} ${500 + w2},${y2} ${500 - w2},${y2}" fill="rgba(255,255,255,.3)"/>`;
+  }
+  $("road").innerHTML = road;
+
+  let lamps = "";
+  for (let i = 0; i < 9; i++) {
+    const z = 1 + i * 0.8, s = 1 / z;
+    LAMP_D.push(35 * Math.pow(z, 1.6));
+    const yb = 112 + 138 * s, h = 120 * s, off = 330 * s + 9, top = yb - h;
+    let g = "";
+    [-1, 1].forEach(side => {
+      const x = 500 + side * off, hx = x - side * 32 * s, hy = top - 3 * s;
+      g += `<line x1="${x}" y1="${yb}" x2="${x}" y2="${top}" stroke="#0a1424" stroke-width="${3.2 * s + 0.6}" stroke-linecap="round"/>` +
+           `<line x1="${x}" y1="${top}" x2="${hx}" y2="${hy}" stroke="#0a1424" stroke-width="${2.4 * s + 0.5}" stroke-linecap="round"/>` +
+           `<circle cx="${hx}" cy="${hy}" r="${34 * s + 5}" fill="url(#glow)"/>` +
+           `<circle cx="${hx}" cy="${hy}" r="${3 * s + 1.1}" fill="#fff6dd"/>`;
+    });
+    lamps += `<g class="lamp">${g}</g>`;
+  }
+  $("lamps").innerHTML = lamps;
+})();
+
+function setScene(vis) {
+  const v = Math.max(30, vis == null ? 1500 : vis);
+  const dens = 0.12 + 0.83 * Math.min(1, Math.max(0, 1 - Math.log10(v / 50) / 2));
+  $("sky").style.setProperty("--fog", dens.toFixed(2));
+  document.querySelectorAll("#lamps .lamp").forEach((g, i) => {
+    g.style.opacity = Math.pow(Math.max(0, 1 - LAMP_D[i] / v), 0.6).toFixed(2);
+  });
+}
+setScene(1500);
+
+// ---------- small helpers ----------
+const fmtVis = v => v >= 1000 ? `${(v / 1000).toFixed(1)} ${t("km")}` : `${Math.round(v)} ${t("m")}`;
+const fmtAqi = v => String(Math.round(v));
+
+function runCounts(animate) {
+  document.querySelectorAll("[data-count]").forEach(el => {
+    const target = +el.dataset.count, f = el.dataset.kind === "vis" ? fmtVis : fmtAqi;
+    if (!animate || REDUCED) { el.textContent = f(target); return; }
+    const t0 = performance.now(), dur = 800;
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = f(target * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+const curMode = () => document.querySelector('input[name="mode"]:checked').value;
+
+// Trip needs a start, an end and a vehicle. Walk needs just one place.
+function applyMode() {
+  const walk = curMode() === "walk";
+  $("toField").hidden = walk;
+  $("vehBox").hidden = walk;
+  $("to").required = !walk;                 // a hidden required field would block the form
+  $("to").disabled = walk;
+  $("fromLbl").textContent = t(walk ? "where" : "from");
+  $("from").placeholder = t(walk ? "wherePh" : "fromPh");
+  $("checkBtn").textContent = t(walk ? "checkWalk" : "check");
+  $("fine").textContent = t(walk ? "assumeWalk" : "assume");
+}
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", applyMode));
+
+function applyStatic() {
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-ph]").forEach(el => { el.placeholder = t(el.dataset.ph); });
+  applyMode();
+}
+
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  $("en").classList.toggle("on", l === "en");
+  $("hi").classList.toggle("on", l === "hi");
+  applyStatic();
+  if (data && !$("result").hidden) show({animate: false});
+}
+
+function showStatus(msg, kind) {
+  const s = $("status");
+  s.className = "status" + (kind === "err" ? " err" : "");
+  s.innerHTML = (kind === "load" ? '<span class="lampdot"></span>' : "") + `<span>${esc(msg)}</span>`;
+  s.hidden = false;
+}
+
+function drawMap(d) {
+  if (typeof L === "undefined") return;   // map library blocked: the rest of the page still works
+  if (!map) {
+    map = L.map("map");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {maxZoom: 18, attribution: "© OpenStreetMap contributors"}).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize();
+  layer.clearLayers();
+  const pts = data.route.map(p => [p.lat, p.lon]);
+  if (pts.length === 1) {                   // walk mode: one place, so show where it is
+    L.circleMarker(pts[0], {radius: 10, color: "#fff", weight: 3, fillColor: COLORS[worse(d.fog, d.air)], fillOpacity: 1})
+      .bindTooltip(`<b>${esc(data.origin)}</b>`).addTo(layer);
+    map.setView(pts[0], 12);
+    return;
+  }
+  const lv = d.points.map(p => worse(p.fog, p.air));
+  for (let i = 0; i < pts.length - 1; i++) {
+    L.polyline([pts[i], pts[i + 1]], {color: COLORS[worse(lv[i], lv[i + 1])], weight: 7, opacity: 0.9}).addTo(layer);
+  }
+  d.points.forEach((p, i) => {
+    const name = i === 0 ? data.origin : (i === pts.length - 1 ? data.destination : "");
+    const vis = p.visibility_m == null ? "–" : Math.round(p.visibility_m) + " m";
+    const aqi = p.aqi == null ? "–" : Math.round(p.aqi);
+    L.circleMarker(pts[i], {radius: 8, color: "#fff", weight: 2, fillColor: COLORS[lv[i]], fillOpacity: 1})
+      .bindTooltip(`${name ? "<b>" + esc(name) + "</b><br>" : ""}${p.eta} · ${vis} · AQI ${aqi}`)
+      .addTo(layer);
+  });
+  map.fitBounds(L.latLngBounds(pts), {padding: [30, 30]});
+}
+
+function show(opts) {
+  const animate = !opts || opts.animate !== false, fresh = !!(opts && opts.fresh);
+  const walk = data.mode === "walk";
+  const best = data.departures[data.best_index], d = data.departures[sel];
+  let dv, c;
+  if (walk) {
+    dv = ({"Good day for a walk":"goodWalk", "Walk with care":"careWalk", "Better to skip the walk":"skipWalk"})[data.day_verdict];
+    c = COLORS[best.verdict];
+  } else {
+    dv = ({"Safe to travel":"safe", "Travel with care":"care", "Not recommended":"no"})[data.day_verdict];
+    c = COLORS[({safe:"Go", care:"Caution", no:"Avoid"})[dv]];
+  }
+  const veh = walk ? t("onFoot") : t(data.vehicle), dayl = fmtDate(data.date);
+  const vl = v => t(walk && v === "Avoid" ? "avoidWalk" : v);   // "Avoid" reads differently for a walk
+  $("lgAvoid").textContent = vl("Avoid");
+
+  $("reliab").hidden = data.reliability === "high";
+  $("reliab").textContent = t("early");
+  $("pickH").textContent = t(walk ? "pickWalk" : "pick");
+  $("mapH").textContent = t(walk ? "mapWalk" : "mapTitle");
+
+  // verdict panel
+  const hero = $("hero");
+  hero.style.background = c;
+  hero.style.background = `linear-gradient(135deg, ${c}, color-mix(in srgb, ${c} 58%, #0b1523))`;
+  const sensTag = data.sensitive ? `<span>${t("sensShort")}</span>` : "";
+  hero.innerHTML = walk
+    ? `<div><div class="route"><span>${esc(data.origin)}</span></div>` +
+      `<div class="meta"><span>${esc(dayl)}</span><span>${esc(veh)}</span>${sensTag}</div>` +
+      `<p class="vtext">${t(dv)}</p></div>` +
+      `<div class="bestbox"><div class="bl">${t("walkBest")}</div><div class="bt">${data.best_window.from}</div>` +
+      `<span class="pill">${vl(best.verdict)}</span><span class="until">${t("untilFmt")(data.best_window.to)}</span></div>`
+    : `<div><div class="route"><span>${esc(data.origin)}</span><i></i><span>${esc(data.destination)}</span></div>` +
+      `<div class="meta"><span>${esc(dayl)}</span><span>${esc(veh)}</span><span>~${data.distance_km} ${t("km")}</span>` +
+      `<span>~${data.duration_h} ${t("hrs")}</span>${sensTag}</div>` +
+      `<p class="vtext">${t(dv)}</p></div>` +
+      `<div class="bestbox"><div class="bl">${t("best")}</div><div class="bt">${best.depart}</div>` +
+      `<span class="pill">${vl(best.verdict)}</span></div>`;
+
+  // day ribbon (one segment per departure hour)
+  const rb = $("chips"), keepScroll = rb.scrollLeft;
+  rb.innerHTML = data.departures.map((x, i) =>
+    `<button type="button" class="chip" style="background:${COLORS[x.verdict]}" data-i="${i}"` +
+    `${i === data.best_index ? ' data-best="1"' : ""} aria-pressed="${i === sel}" ` +
+    `aria-label="${x.depart}, ${esc(vl(x.verdict))}${i === data.best_index ? ", " + esc(t(walk ? "walkBest" : "best")) : ""}">${x.depart}</button>`
+  ).join("");
+  if (fresh) {
+    const cur = rb.querySelector('[aria-pressed="true"]');
+    if (cur) rb.scrollLeft = cur.offsetLeft - (rb.clientWidth - cur.offsetWidth) / 2;
+  } else {
+    rb.scrollLeft = keepScroll;
+  }
+
+  // fog and air cards
+  const withAqi = d.points.filter(p => p.aqi != null);
+  const wp = withAqi.length ? withAqi.reduce((m, p) => p.aqi > m.aqi ? p : m) : null;
+  const vis = d.worst_visibility_m;
+  const visPct = vis == null ? 0 : Math.min(vis, VIS_MAX) / VIS_MAX * 100;
+  const lim = AIR_LIMITS[data.sensitive ? "sensitive" : "normal"];
+  const zw = [lim[0], lim[1] - lim[0], lim[2] - lim[1], AQI_MAX - lim[2]];
+  const zc = [COLORS.Go, COLORS.Caution, COLORS.Wait, COLORS.Avoid];
+  const aqiPct = wp ? Math.min(wp.aqi, AQI_MAX) / AQI_MAX * 100 : 0;
+
+  $("cards").innerHTML =
+    `<div class="gcard fogc" style="border-top-color:${COLORS[d.fog]}"><h2>${t("fogCard")}</h2>` +
+    `<div class="gv" style="color:${COLORS[d.fog]}">${vl(d.fog)}</div>` +
+    (vis == null ? "" :
+      `<div class="num" data-count="${vis}" data-kind="vis">${fmtVis(vis)}</div>`) +
+    `<div class="cap">${t(walk ? "visHere" : "worstVis")}</div>` +
+    `<div class="bar"><i data-w="${visPct}" style="width:${animate ? 0 : visPct}%;background:${COLORS[d.fog]}"></i></div>` +
+    `<div class="ends"><span>0</span><span>${VIS_MAX / 1000}+ ${t("km")}</span></div></div>` +
+
+    `<div class="gcard airc" style="border-top-color:${COLORS[d.air]}"><h2>${t("airCard")}</h2>` +
+    (wp
+      ? `<div class="gv" style="color:${COLORS[d.air]}">${vl(d.air)}</div>` +
+        `<div class="num" data-count="${wp.aqi}" data-kind="aqi">${fmtAqi(wp.aqi)}</div>` +
+        `<div class="cap">${t(walk ? "aqiHere" : "worstAqi")}${wp.pm2_5 != null ? `, PM2.5 ${Math.round(wp.pm2_5)} µg/m³` : ""}</div>` +
+        `<div class="scale"><div class="zones">${zw.map((w, i) => `<i style="flex:${w};background:${zc[i]}"></i>`).join("")}</div>` +
+        `<b class="mk" data-l="${aqiPct}" style="left:${animate ? 0 : aqiPct}%"></b></div>` +
+        `<div class="ends"><span>0</span><span>${AQI_MAX}+</span></div>`
+      : `<div class="cap" style="margin-top:14px">${t(data.day_offset > 6 ? "airFar" : "airNA")}</div>`) +
+    `</div>`;
+
+  if (animate) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelectorAll("#cards [data-w]").forEach(e => { e.style.width = e.dataset.w + "%"; });
+      document.querySelectorAll("#cards [data-l]").forEach(e => { e.style.left = e.dataset.l + "%"; });
+    }));
+  }
+  runCounts(animate);
+
+  // tips
+  const TP = walk ? TIPS_WALK : TIPS;
+  const tips = [...TP.fog[d.fog][lang], ...(wp ? TP.air[d.air][lang] : [])];
+  $("tips").innerHTML = "<ul>" + tips.map(x => `<li>${esc(x)}</li>`).join("") + "</ul>";
+  $("tipsbox").style.borderLeftColor = COLORS[worse(d.fog, wp ? d.air : "Go")];
+
+  setScene(vis);
+  drawMap(d);
+}
+
+// ---------- events ----------
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (b) { sel = +b.dataset.i; show({animate: true}); }
+});
+$("en").onclick = () => setLang("en");
+$("hi").onclick = () => setLang("hi");
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (API_URL.startsWith("PASTE")) { showStatus("Open index.html and set API_URL to your API Gateway URL first.", "err"); return; }
+  const walkMode = curMode() === "walk";
+  lastQuery = walkMode
+    ? {mode: "walk", place: $("from").value.trim(), date: $("date").value, sensitive: $("sens").checked ? "1" : "0"}
+    : {origin: $("from").value.trim(), destination: $("to").value.trim(),
+       vehicle: vehicle(), date: $("date").value, sensitive: $("sens").checked ? "1" : "0"};
+  $("result").hidden = true;
+  setScene(300);                                   // fog thickens while we check
+  showStatus(t(walkMode ? "loadingWalk" : "loading"), "load");
+  try {
+    const r = await fetch(API_URL + "?" + new URLSearchParams(lastQuery));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || t("err"));
+    data = j;
+    if (!j.departures.length) { setScene(1500); showStatus(t("noDep"), "err"); return; }
+    sel = j.best_index;
+    $("status").hidden = true;
+    $("result").hidden = false;
+    $("watchMsg").textContent = "";
+    // Watch is for trips, and only for tomorrow or later
+    $("watch").hidden = LOCAL || walkMode || data.day_offset < 1;
+    $("actions").classList.toggle("solo", $("watch").hidden);
+    show({animate: true, fresh: true});
+    // On phones the results sit far below the form, so bring them into view.
+    // On larger screens stay put, so the fog and lamps above can be seen reacting.
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      $("result").scrollIntoView({behavior: REDUCED ? "auto" : "smooth", block: "start"});
+    }
+  } catch (err) {
+    setScene(1500);
+    showStatus(err instanceof TypeError ? t("err") : err.message, "err");
+  }
+});
+
+$("share").onclick = () => {
+  const best = data.departures[data.best_index];
+  const vis = best.worst_visibility_m == null ? "-" : Math.round(best.worst_visibility_m);
+  const aqi = best.worst_aqi == null ? "-" : Math.round(best.worst_aqi);
+  if (data.mode === "walk") {
+    const dvw = ({"Good day for a walk":"goodWalk", "Walk with care":"careWalk", "Better to skip the walk":"skipWalk"})[data.day_verdict];
+    const msg = t("shareMsgWalk")({o: data.origin, day: fmtDate(data.date), dv: t(dvw),
+      bt: data.best_window.from, until: data.best_window.to, vis, aqi}) + " " + location.href;
+    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
+    return;
+  }
+  const dv = ({"Safe to travel":"safe", "Travel with care":"care", "Not recommended":"no"})[data.day_verdict];
+  const text = t("shareMsg")({
+    o: data.origin, d: data.destination, veh: t(data.vehicle), day: fmtDate(data.date), dv: t(dv), bt: best.depart,
+    vis: best.worst_visibility_m == null ? "-" : Math.round(best.worst_visibility_m),
+    aqi: best.worst_aqi == null ? "-" : Math.round(best.worst_aqi)
+  }) + " " + location.href;
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+};
+
+$("watch").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $("watchMsg");
+  msg.textContent = "…";
+  try {
+    const r = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type": "text/plain"},          // plain text avoids a CORS preflight
+      body: JSON.stringify({
+        email: $("email").value.trim(), origin: lastQuery.origin, destination: lastQuery.destination,
+        vehicle: lastQuery.vehicle, date: lastQuery.date, sensitive: lastQuery.sensitive === "1"
+      })
+    });
+    const j = await r.json();
+    msg.textContent = r.ok ? t("watchOk") : (j.error || t("err"));
+  } catch (err) {
+    msg.textContent = t("err");
+  }
+});
+
+applyStatic();
+</script>
+</body>
+</html>
