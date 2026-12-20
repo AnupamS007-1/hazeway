@@ -14,9 +14,13 @@ Globals:
 Resources:
   WatchTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
     Properties:
       TableName: HazewayTrips
       BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
       AttributeDefinitions:
         - AttributeName: trip_id
           AttributeType: S
@@ -28,6 +32,7 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: hazeway-alerts
+      KmsMasterKeyId: alias/aws/sns
 
   HazewayFunction:
     Type: AWS::Serverless::Function
